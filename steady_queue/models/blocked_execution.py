@@ -87,6 +87,8 @@ class BlockedExecution(Execution):
 
     def save(self, *args, **kwargs):
         if self._state.adding:
+            self.queue_name = self.job.queue_name
+            self.priority = self.job.priority
             self.concurrency_key = self.job.concurrency_key
             self.set_expires_at()
 
@@ -108,6 +110,7 @@ class BlockedExecution(Execution):
         return Semaphore.objects.wait(self.job)
 
     def promote_to_ready(self):
+        # Older blocked rows may have an empty queue name and zero priority.
         ReadyExecution.objects.create(
-            job=self.job, queue_name=self.queue_name, priority=self.priority
+            job=self.job, **ReadyExecution.attributes_from_job(self.job)
         )
