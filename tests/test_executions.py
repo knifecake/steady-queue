@@ -335,6 +335,32 @@ class BlockedExecutionTestCase(TestCase):
 
         self.assertEqual(job.blocked_execution.concurrency_key, "limited_task")
 
+    def test_blocked_jobs_keep_queue_and_priority(self):
+        running = Job.objects.enqueue(limited_task, [], {})
+        Job.objects.enqueue(limited_task, [], {})
+        attrs = Job.attributes_from_django_task(limited_task, [], {})
+        attrs.update(queue_name="reports", priority=5)
+        urgent = Job.objects.create(**attrs)
+
+        blocked = BlockedExecution.objects.get(job=urgent)
+        self.assertEqual(blocked.queue_name, "reports")
+        self.assertEqual(blocked.priority, 5)
+
+        running.unblock_next_blocked_job()
+        ready = ReadyExecution.objects.queued_as("reports").get()
+        self.assertEqual(ready.job_id, urgent.pk)
+        self.assertEqual(ready.priority, 5)
+
+    def test_release_uses_job_routing_for_legacy_blocked_rows(self):
+        running = Job.objects.enqueue(limited_task, [], {})
+        job = Job.objects.enqueue(limited_task, [], {})
+        BlockedExecution.objects.filter(job=job).update(queue_name="")
+
+        running.unblock_next_blocked_job()
+        self.assertTrue(
+            ReadyExecution.objects.queued_as("default").filter(job=job).exists()
+        )
+
     def test_release_one_promotes_to_ready(self):
         """release_one() should move one blocked execution to ready."""
         # Create blocked jobs
