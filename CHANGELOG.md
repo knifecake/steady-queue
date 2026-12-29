@@ -2,12 +2,14 @@
 
 ## Unreleased
 
+## v0.3.1 - 2026-12-29
+
 **Fixed:**
 
 - Preserve queue names and priorities when concurrency limits block jobs.
   Previously, released jobs could land in an unnamed queue that workers
   never polled. Existing blocked jobs use their original routing on release.
-  Already-ready jobs with blank queue names still require repair.
+  Already-ready jobs with blank queue names still require repair (#64).
 
 ## v0.3.0 - 2026-10-18
 
